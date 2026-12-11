@@ -51,7 +51,12 @@ Workflows:
 
 ## Requirements
 
-**ComfyUI on XPU.** I run Intel's [llm-scaler](https://github.com/intel/llm-scaler) omni image (ComfyUI v0.43).
+> **Full setup: [docs/comfyui-setup.md](docs/comfyui-setup.md).** It covers the exact image build, package versions,
+> runtime flags, quants and sampler settings that every number here was measured on. The big ones:
+> ComfyUI runs with **`--disable-dynamic-vram`** (the Intel image turns DynamicVRAM on by default), with
+> `OMNI_COMFYUI_RESERVE_VRAM_GB=1` instead of 4, 64 GB of host RAM, and int8 ConvRot / NVFP4 model builds.
+
+**ComfyUI on XPU.** I run Intel's [llm-scaler](https://github.com/intel/llm-scaler) omni image, built for `bmg` at commit `ef201d2` (ComfyUI 0.43.0, torch 2.14 XPU).
 Every node except two is in ComfyUI core (MiniMax-H3, Qwen-Image 2.1, YuE2, InfiniteTalk, audio trim, switch
 nodes). The extra nodes are:
 
@@ -135,6 +140,8 @@ mv.py status runs/neon-rain
   `mv_sing_mm.json` and `mv_perform.json` and the `W, H` constants in `mv.py` together. 1344x768 does not fit
   in 16 GB: ComfyUI offloads most of the model and the speed falls a lot.
 - Wan 2.2 S2V was tested and dropped (weak lip-sync at a usable step count). LTX-2 adds hard cuts inside one clip.
+- Memory mode: DynamicVRAM **off** (`--disable-dynamic-vram`). If you leave the image default (on), expect different
+  speeds and fit. Check the ComfyUI log for `Dynamic vram disabled with argument`.
 - Everything runs one job at a time on one GPU. Other ComfyUI jobs queue in front of the renders.
 
 ## License
