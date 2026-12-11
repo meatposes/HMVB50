@@ -1,0 +1,6 @@
+{
+ "name": "YuE2 Song",
+ "description": "Generate a full song with vocals from style tags + lyrics using YuE2-3B (m-a-p). Style = comma-separated tags, most-important first. Lyrics = section-tagged ([Verse]/[Chorus]) sung words only. Lyrics: sung words only, no stage directions.",
+ "defaults": {},
+ "updated_at": "2026-10-15"
+}

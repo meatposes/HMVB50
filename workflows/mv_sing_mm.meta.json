@@ -1,0 +1,8 @@
+{
+ "name": "Music video: lip-sync shot (MiniMax-H3 + anchored song)",
+ "description": "MiniMax-H3 reference-to-video, 4-step turbo, 832x480 at 24 fps. ref_image = singer (<Picture 1>), set_image = set plate (<Picture 2>), audio + start/duration = song span anchored from frame 0, she lip-syncs to it. frames on the 17k+5 grid (73 = 3 s, 124 = 5.2 s, 243 = 10.1 s). ~80-125 s per 3 s on the B50.",
+ "defaults": {
+  "frames": 124
+ },
+ "updated_at": "2026-11-21"
+}

@@ -1,0 +1,9 @@
+{
+ "name": "Music video: character sheet (Qwen-Image 2.1)",
+ "description": "Text-to-image with Qwen-Image 2.1 for the singer's reference image. ~50 s on the B50. Prompt a clear, front-facing, well-lit medium shot of ONE person with a distinctive outfit.",
+ "defaults": {
+  "width": 832,
+  "height": 1216
+ },
+ "updated_at": "2026-11-21"
+}

@@ -1,0 +1,249 @@
+{
+ "u": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "WAN/wan2.1_i2v_480p_14B_fp8_scaled.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "dt": {
+  "class_type": "ModelComputeDtype",
+  "inputs": {
+   "model": [
+    "u",
+    0
+   ],
+   "dtype": "bf16"
+  }
+ },
+ "l": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "dt",
+    0
+   ],
+   "lora_name": "WAN/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
+   "strength_model": 1.0
+  }
+ },
+ "p": {
+  "class_type": "ModelPatchLoader",
+  "inputs": {
+   "name": "wan2.1_infiniteTalk_single_fp16.safetensors"
+  }
+ },
+ "c": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "WAN2.2/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+   "type": "wan",
+   "device": "default"
+  }
+ },
+ "v": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "WAN2.2/wan_2.1_vae.safetensors"
+  }
+ },
+ "ae": {
+  "class_type": "AudioEncoderLoader",
+  "inputs": {
+   "audio_encoder_name": "wav2vec2-chinese-base_fp16.safetensors"
+  }
+ },
+ "a": {
+  "class_type": "LoadAudio",
+  "inputs": {
+   "audio": "PARAM_AUDIO"
+  }
+ },
+ "t": {
+  "class_type": "TrimAudioDuration",
+  "inputs": {
+   "audio": [
+    "a",
+    0
+   ],
+   "start_index": "PARAM_FLOAT_START",
+   "duration": "PARAM_FLOAT_DURATION"
+  }
+ },
+ "e": {
+  "class_type": "AudioEncoderEncode",
+  "inputs": {
+   "audio_encoder": [
+    "ae",
+    0
+   ],
+   "audio": [
+    "t",
+    0
+   ]
+  }
+ },
+ "i": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "PARAM_IMAGE"
+  }
+ },
+ "pos": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "c",
+    0
+   ],
+   "text": "PARAM_PROMPT"
+  }
+ },
+ "neg": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "pos",
+    0
+   ]
+  }
+ },
+ "it": {
+  "class_type": "WanInfiniteTalkToVideo",
+  "inputs": {
+   "mode": "single_speaker",
+   "model": [
+    "l",
+    0
+   ],
+   "model_patch": [
+    "p",
+    0
+   ],
+   "positive": [
+    "pos",
+    0
+   ],
+   "negative": [
+    "neg",
+    0
+   ],
+   "vae": [
+    "v",
+    0
+   ],
+   "width": 832,
+   "height": 480,
+   "length": "PARAM_INT_FRAMES",
+   "audio_encoder_output_1": [
+    "e",
+    0
+   ],
+   "start_image": [
+    "i",
+    0
+   ],
+   "motion_frame_count": 9,
+   "audio_scale": 1.0
+  }
+ },
+ "gd": {
+  "class_type": "CFGGuider",
+  "inputs": {
+   "model": [
+    "it",
+    0
+   ],
+   "positive": [
+    "it",
+    1
+   ],
+   "negative": [
+    "it",
+    2
+   ],
+   "cfg": 1.0
+  }
+ },
+ "sc": {
+  "class_type": "BasicScheduler",
+  "inputs": {
+   "model": [
+    "it",
+    0
+   ],
+   "scheduler": "normal",
+   "steps": 4,
+   "denoise": 1.0
+  }
+ },
+ "ss": {
+  "class_type": "KSamplerSelect",
+  "inputs": {
+   "sampler_name": "euler"
+  }
+ },
+ "n": {
+  "class_type": "RandomNoise",
+  "inputs": {
+   "noise_seed": "PARAM_INT_SEED"
+  }
+ },
+ "s": {
+  "class_type": "SamplerCustomAdvanced",
+  "inputs": {
+   "noise": [
+    "n",
+    0
+   ],
+   "guider": [
+    "gd",
+    0
+   ],
+   "sampler": [
+    "ss",
+    0
+   ],
+   "sigmas": [
+    "sc",
+    0
+   ],
+   "latent_image": [
+    "it",
+    3
+   ]
+  }
+ },
+ "d": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "s",
+    0
+   ],
+   "vae": [
+    "v",
+    0
+   ]
+  }
+ },
+ "o": {
+  "class_type": "VHS_VideoCombine",
+  "inputs": {
+   "images": [
+    "d",
+    0
+   ],
+   "audio": [
+    "t",
+    0
+   ],
+   "frame_rate": 25,
+   "loop_count": 0,
+   "filename_prefix": "mv/sing_it",
+   "format": "video/h264-mp4",
+   "pingpong": false,
+   "save_output": true
+  }
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "name": "Music video: vocals stem (Demucs)",
+ "description": "Demucs htdemucs vocals stem of audio[start, start+duration] on CPU, saved as FLAC. ~13 s per 50 s of song.",
+ "defaults": {},
+ "updated_at": "2026-11-21"
+}

@@ -1,0 +1,41 @@
+{
+ "a": {
+  "class_type": "LoadAudio",
+  "inputs": {
+   "audio": "PARAM_AUDIO"
+  }
+ },
+ "t": {
+  "class_type": "TrimAudioDuration",
+  "inputs": {
+   "audio": [
+    "a",
+    0
+   ],
+   "start_index": "PARAM_FLOAT_START",
+   "duration": "PARAM_FLOAT_DURATION"
+  }
+ },
+ "d": {
+  "class_type": "DemucsSeparate",
+  "inputs": {
+   "audio": [
+    "t",
+    0
+   ],
+   "model": "htdemucs",
+   "stem": "vocals",
+   "device": "cpu"
+  }
+ },
+ "s": {
+  "class_type": "SaveAudio",
+  "inputs": {
+   "audio": [
+    "d",
+    0
+   ],
+   "filename_prefix": "mv/vocals"
+  }
+ }
+}

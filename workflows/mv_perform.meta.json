@@ -1,0 +1,8 @@
+{
+ "name": "Music video: reference-to-video shot (MiniMax-H3)",
+ "description": "MiniMax-H3 reference-to-video, 4-step turbo, 832x480 at 24 fps, with generated ambient audio. ref_image = singer (<Picture 1>), set_image = set plate (<Picture 2>). frames on the 17k+5 grid: 73 (3.0 s), 90, 107, 124 (5.2 s). ~165 s per 124 frames on the B50. Prompt one continuous shot; avoid 'music video shot' (invites cuts).",
+ "defaults": {
+  "frames": 124
+ },
+ "updated_at": "2026-11-21"
+}

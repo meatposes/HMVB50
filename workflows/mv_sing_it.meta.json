@@ -1,0 +1,8 @@
+{
+ "name": "Music video: lip-sync shot (InfiniteTalk)",
+ "description": "InfiniteTalk on Wan 2.1 i2v 480p with the lightx2v 4-step distill LoRA, 832x480 at 25 fps. image = keyframe, audio = vocals (or song), start/duration in seconds, frames = 4k+1. Holds the keyframe exactly. ~230 s per 3 s.",
+ "defaults": {
+  "frames": 77
+ },
+ "updated_at": "2026-11-21"
+}

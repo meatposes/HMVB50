@@ -1,0 +1,9 @@
+{
+ "name": "Music video: keyframe from singer + set plate (Qwen-Image 2.1)",
+ "description": "Qwen-Image 2.1 with two references: ref_image = singer (<image1>), set_image = set plate (<image2>). Prompt 'The woman from <image1>, same face and outfit, in the place from <image2>, ...'. ~40 s on the B50.",
+ "defaults": {
+  "width": 832,
+  "height": 480
+ },
+ "updated_at": "2026-11-21"
+}

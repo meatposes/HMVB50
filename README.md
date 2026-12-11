@@ -1,0 +1,129 @@
+# Music videos on one Intel Arc B50
+
+A [Hermes Agent](https://github.com/NousResearch/hermes-agent) skill that makes a music video end to end on a single
+16 GB Intel Arc Pro B50 running ComfyUI:
+
+1. **Song**: YuE2 writes and sings it (or bring your own audio).
+2. **Treatment**: the agent writes a concept and picks 2-3 sets (locations).
+3. **Plates**: Qwen-Image 2.1 renders the singer and one empty plate per set. You approve a contact sheet.
+4. **Shots**: MiniMax-H3 lip-syncs the singer to the song (or InfiniteTalk for exact framing), and renders the
+   non-singing scene shots.
+5. **Cut**: Demucs pulls the vocals for lip-sync, and ffmpeg assembles the clips over the original song.
+
+The agent is the director. `mv.py` does the rendering, retries and assembly, and it can resume after a crash.
+A ~60 s video is ~10-14 shots and takes roughly 30-60 minutes of GPU time at 832x480.
+
+## What's in here
+
+| Path | What |
+|---|---|
+| `skill/music-video/SKILL.md` | The skill the agent reads: steps, plan format, rules learned the hard way |
+| `skill/music-video/references/seam-repair.md` | Fixing an audible splice when a song is two renders joined |
+| `skill/music-video/scripts/mv.py` | Driver: `new`, `timeline`, `check`, `preview`, `start`, `status`, `assemble` |
+| `workflows/` | ComfyUI API-format workflows with `PARAM_*` placeholders that `mv.py` fills in |
+| `comfyui-nodes/ComfyUI-DemucsVocals/` | Small custom node: Demucs vocal stem separation (CPU) |
+
+Workflows:
+
+| Workflow | Model | Used for |
+|---|---|---|
+| `mv_character` | Qwen-Image 2.1 | singer reference image and the empty set plates |
+| `mv_vocals` | Demucs htdemucs | vocals stem (lip-sync follows the voice, not the drums) |
+| `mv_sing_mm` | MiniMax-H3 ref-to-video + turbo LoRA | lip-sync shot, song anchored at frame 0 |
+| `mv_perform` | MiniMax-H3 ref-to-video + turbo LoRA | scene shot, no lip-sync |
+| `mv_keyframe2` | Qwen-Image 2.1 (two references) | exact first frame for InfiniteTalk shots |
+| `mv_sing_it` | Wan 2.1 i2v 480p + InfiniteTalk + lightx2v LoRA | lip-sync shot from that first frame |
+| `yue2_song` | YuE2 3B | song from style tags + lyrics (optional) |
+
+## Requirements
+
+**ComfyUI on XPU.** I run Intel's [llm-scaler](https://github.com/intel/llm-scaler) omni image (ComfyUI v0.43).
+Every node except two is in ComfyUI core (MiniMax-H3, Qwen-Image 2.1, YuE2, InfiniteTalk, audio trim, switch
+nodes). The extra nodes are:
+
+- [ComfyUI-VideoHelperSuite](https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite) (`VHS_VideoCombine`)
+- `comfyui-nodes/ComfyUI-DemucsVocals` from this repo: copy it into `custom_nodes/`,
+  `pip install -r requirements.txt`, then restart ComfyUI. If it is missing, `mv.py` uses the full mix.
+
+**Models.** The file names are below, relative to ComfyUI's `models/` folders. All of them are on Hugging Face
+(Comfy-Org repackaged repos or the model authors' repos). If your files have other names, edit the loader nodes in the
+workflow JSONs.
+
+| Folder | File |
+|---|---|
+| `diffusion_models/` | `Qwen/qwen_image_2.1_int8_convrot.safetensors` |
+| `text_encoders/` | `qwen3vl_8b_int8_convrot.safetensors` |
+| `vae/` | `Qwen/qwen_image_2.1_vae_bf16.safetensors` |
+| `diffusion_models/` | `MiniMaxH3/minimax_h3_ref2va_pruned_int8_convrot.safetensors` |
+| `text_encoders/` | `MiniMaxH3/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` |
+| `vae/` | `MiniMaxH3/minimax_h3_video_vae_int8_convrot.safetensors`, `MiniMaxH3/minimax_h3_audio_vae_fp32.safetensors` |
+| `loras/` | `MiniMaxH3/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors` |
+| `diffusion_models/` | `WAN/wan2.1_i2v_480p_14B_fp8_scaled.safetensors` (InfiniteTalk only) |
+| `loras/` | `WAN/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors` (InfiniteTalk only) |
+| `model_patches/` | `wan2.1_infiniteTalk_single_fp16.safetensors` (InfiniteTalk only) |
+| `text_encoders/` | `WAN2.2/umt5_xxl_fp8_e4m3fn_scaled.safetensors` (InfiniteTalk only) |
+| `vae/` | `WAN2.2/wan_2.1_vae.safetensors` (InfiniteTalk only) |
+| `audio_encoders/` | `wav2vec2-chinese-base_fp16.safetensors` (InfiniteTalk only) |
+| `checkpoints/` | `YUE2/yue2_3b_int8_convrot.safetensors` (song generation only) |
+
+Demucs downloads its own weights on first use.
+
+**Agent side.** Python 3.10+ with ffmpeg and ffprobe on the PATH. `mv.py` uses only the standard library.
+For `mv.py timeline` (finds where the vocals are) you also need an OpenAI-compatible speech-to-text server,
+for example faster-whisper-server or speaches. Without one, skip `timeline` and place the shots by ear.
+
+## Install
+
+```bash
+# skill
+cp -r skill/music-video ~/.hermes/skills/            # or wherever your Hermes skills live
+# workflows
+mkdir -p ~/.hermes/comfyui-workflows && cp workflows/*.json ~/.hermes/comfyui-workflows/
+```
+
+Environment for the agent:
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `COMFYUI_URL` | yes | ComfyUI API as the agent reaches it, e.g. `http://comfyui:8188` |
+| `COMFYUI_PUBLIC_URL` | yes | the same ComfyUI as your browser reaches it; used for the preview and final video links |
+| `COMFY_MCP_WORKFLOW_DIR` | no | folder with the workflow JSONs (default `/opt/data/comfyui-workflows`) |
+| `MV_STT_URL` | for `timeline` | speech-to-text base URL; the driver POSTs to `/v1/audio/transcriptions` |
+| `MV_STT_MODEL` | no | model name sent to the STT server (default `whisper-1`) |
+| `MV_STT_API_KEY` | no | bearer token for the STT server |
+
+`SKILL.md` uses Hermes' in-container paths (`/opt/data/...`). Change them if your layout is different.
+
+## Using it
+
+Ask the agent for a music video ("make a music video for this song", or "write a 60 s synthwave song about
+night driving and make a video for it"). It writes `plan.json`, runs `mv.py check`, and sends you a preview
+sheet of the singer and the sets. Nothing long renders until you approve. Then it runs `mv.py start` in the
+background and gives you a link when `final.mp4` is ready.
+
+By hand:
+
+```bash
+mv.py new  runs/neon-rain song.mp3   # run dir + plan.json template
+mv.py timeline runs/neon-rain        # 4 s Whisper windows -> timeline.json
+$EDITOR runs/neon-rain/plan.json     # treatment, sets, shots (see SKILL.md)
+mv.py check runs/neon-rain           # validates, prints the shot list and an ETA
+mv.py preview runs/neon-rain         # singer + set plates only
+mv.py start runs/neon-rain           # full render, detached
+mv.py status runs/neon-rain
+```
+
+## B50 notes
+
+- Speed: Qwen-Image 2.1 ~50 s per image. MiniMax-H3 (4-step turbo) ~1.5 s per frame at 832x480, so a 5 s shot
+  takes ~3 min. InfiniteTalk is about 2x slower per second of video. Demucs runs on CPU in ~15 s.
+- 832x480 is the default. 1024x576 also fits (~2x slower per frame). To use it, change `width`/`height` in
+  `mv_sing_mm.json` and `mv_perform.json` and the `W, H` constants in `mv.py` together. 1344x768 does not fit
+  in 16 GB: ComfyUI offloads most of the model and the speed falls a lot.
+- Wan 2.2 S2V was tested and dropped (weak lip-sync at a usable step count). LTX-2 adds hard cuts inside one clip.
+- Everything runs one job at a time on one GPU. Other ComfyUI jobs queue in front of the renders.
+
+## License
+
+MIT, see `LICENSE`. This covers the code and docs in this repo only. The models have their own licenses.
+Check each model card before you use the output.
