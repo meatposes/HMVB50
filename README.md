@@ -1,7 +1,21 @@
-# Music videos on one Intel Arc B50
+# HMVB50 (Hermes Music Video B50)
 
-A [Hermes Agent](https://github.com/NousResearch/hermes-agent) skill that makes a music video end to end on a single
-16 GB Intel Arc Pro B50 running ComfyUI:
+a [Hermes Agent](https://github.com/NousResearch/hermes-agent) skill that makes a whole music video on one 16 GB
+Intel Arc Pro B50. song, singer, sets, lip-sync, final cut. one card, all local.
+
+## MB50UA: Make B50 Useful Again
+
+in my homelab this is filed as an MB50UA project. we're always chasing more vram, and it's easy to look at a 16 GB
+card and think it can't do the fun stuff anymore. this is the reminder that it can. the mighty B50 does a lot if
+you pick the right models, use the quantized builds, run one thing at a time and let the agent do the boring
+parts.
+
+this is the exact setup i use. the skill, the driver script, the ComfyUI workflows and the one custom node are all
+in here, so you can do the same thing on your own B50 (or any XPU/GPU that runs these models in ComfyUI).
+
+## How it works
+
+the skill runs a music video end to end:
 
 1. **Song**: YuE2 writes and sings it (or bring your own audio).
 2. **Treatment**: the agent writes a concept and picks 2-3 sets (locations).
