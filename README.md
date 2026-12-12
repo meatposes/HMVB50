@@ -4,7 +4,8 @@ a [Hermes Agent](https://github.com/NousResearch/hermes-agent) skill that makes 
 Intel Arc Pro B50. song, singer, sets, lip-sync, final cut. one card, all local.
 
 
-https://github.com/user-attachments/assets/087cf2e5-3c23-400e-b0e8-7cc98d2796ff
+
+https://github.com/user-attachments/assets/23c5c6e8-9d22-40f1-95e5-aac5e7e0a91a
 
 
 
