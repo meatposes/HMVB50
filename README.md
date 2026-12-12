@@ -3,6 +3,11 @@
 a [Hermes Agent](https://github.com/NousResearch/hermes-agent) skill that makes a whole music video on one 16 GB
 Intel Arc Pro B50. song, singer, sets, lip-sync, final cut. one card, all local.
 
+
+https://github.com/user-attachments/assets/087cf2e5-3c23-400e-b0e8-7cc98d2796ff
+
+
+
 ## MB50UA: Make B50 Useful Again
 
 in my homelab this is filed as an MB50UA project. we're always chasing more vram, and it's easy to look at a 16 GB
