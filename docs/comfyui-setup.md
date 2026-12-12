@@ -152,6 +152,19 @@ frames, audio_scale 1.0, 25 fps, length 4k+1. ~4 min per 3 s.
 ABC stage: temperature 0.7, top_p 0.9, top_k 30, repetition penalty 1.005, 8192 max tokens. Music stage: temperature
 1.0, top_p 0.95, top_k 100, repetition penalty 1.2, max 240 s. Then KSampler 32 steps, dpm_2 / sgm_uniform.
 
+### Wardrobe variants (optional): Qwen-Image-Edit (`scripts/qwen_image_edit.py`)
+
+| Component | File | Quant |
+|---|---|---|
+| DiT | `diffusion_models/Qwen/qwen_image_edit_2509_fp8_e4m3fn.safetensors` | fp8 e4m3fn |
+| Text encoder | `text_encoders/qwen/qwen_2.5_vl_7b_fp8_scaled.safetensors` (CLIPLoader type `qwen_image`) | fp8 scaled |
+| VAE | `vae/Qwen/qwen_image_vae.safetensors` | 16ch - NEVER the 2.1 VAE (64ch, dies at sampling) |
+
+KSampler 20 steps / cfg 2.5 / euler / simple, denoise 1.0, behind `ModelSamplingAuraFlow` (shift 3) + `CFGNorm`
+(1). ~280-305 s per plate at ~1 MP. Used only for identity-preserving wardrobe/look swaps on an approved singer
+plate; all shot rendering stays in mv.py. See `skill/music-video/references/qwen-image-edit.md`. The 3-reference
+shot variants (`mv_sing_mm3`, `mv_perform3`) reuse the MiniMax-H3 models above; no extra weights.
+
 ## Where to get the models
 
 All the files above are on Hugging Face, either in the Comfy-Org repackaged repos or in the model authors' repos.

@@ -25,7 +25,9 @@ the skill runs a music video end to end:
 
 1. **Song**: YuE2 writes and sings it (or bring your own audio).
 2. **Treatment**: the agent writes a concept and picks 2-3 sets (locations).
-3. **Plates**: Qwen-Image 2.1 renders the singer and one empty plate per set. You approve a contact sheet.
+3. **Plates**: Qwen-Image 2.1 renders the singer and one empty plate per set. You approve a contact sheet. An
+   optional second character gets their own plate (the 3-reference shot variants use it), and a wardrobe/look change
+   on an approved singer is an identity-preserving Qwen-Image-Edit on the plate, never a re-roll.
 4. **Shots**: MiniMax-H3 lip-syncs the singer to the song (or InfiniteTalk for exact framing), and renders the
    non-singing scene shots.
 5. **Cut**: Demucs pulls the vocals for lip-sync, and ffmpeg assembles the clips over the original song.
@@ -38,8 +40,8 @@ A ~60 s video is ~10-14 shots and takes roughly 30-60 minutes of GPU time at 832
 | Path | What |
 |---|---|
 | `skill/music-video/SKILL.md` | The skill the agent reads: steps, plan format, rules learned the hard way |
-| `skill/music-video/references/seam-repair.md` | Fixing an audible splice when a song is two renders joined |
-| `skill/music-video/scripts/mv.py` | Driver: `new`, `timeline`, `check`, `preview`, `start`, `status`, `assemble` |
+| `skill/music-video/references/` | `seam-repair.md` (audible splice), `plate-shots.md` (subject-less shots built from the set plate), `qwen-image-edit.md` (identity-preserving wardrobe swaps), `tts-dialogue-clips.md` (spoken-dialogue clips) |
+| `skill/music-video/scripts/` | `mv.py` driver (`new`, `timeline`, `check`, `preview`, `start`, `status`, `assemble`), `render_watch.sh` (completion watcher for long renders), `qwen_image_edit.py` (wardrobe-variant renderer) |
 | `workflows/` | ComfyUI API-format workflows with `PARAM_*` placeholders that `mv.py` fills in |
 | `comfyui-nodes/ComfyUI-DemucsVocals/` | Small custom node: Demucs vocal stem separation (CPU) |
 
@@ -51,6 +53,7 @@ Workflows:
 | `mv_vocals` | Demucs htdemucs | vocals stem (lip-sync follows the voice, not the drums) |
 | `mv_sing_mm` | MiniMax-H3 ref-to-video + turbo LoRA | lip-sync shot, song anchored at frame 0 |
 | `mv_perform` | MiniMax-H3 ref-to-video + turbo LoRA | scene shot, no lip-sync |
+| `mv_sing_mm3` / `mv_perform3` | MiniMax-H3 ref-to-video + turbo LoRA + third reference | the same two shots with an optional second character (`<Picture 3>`) |
 | `mv_keyframe2` | Qwen-Image 2.1 (two references) | exact first frame for InfiniteTalk shots |
 | `mv_sing_it` | Wan 2.1 i2v 480p + InfiniteTalk + lightx2v LoRA | lip-sync shot from that first frame |
 | `yue2_song` | YuE2 3B | song from style tags + lyrics (optional) |
@@ -89,6 +92,9 @@ workflow JSONs.
 | `text_encoders/` | `WAN2.2/umt5_xxl_fp8_e4m3fn_scaled.safetensors` (InfiniteTalk only) |
 | `vae/` | `WAN2.2/wan_2.1_vae.safetensors` (InfiniteTalk only) |
 | `audio_encoders/` | `wav2vec2-chinese-base_fp16.safetensors` (InfiniteTalk only) |
+| `diffusion_models/` | `Qwen/qwen_image_edit_2509_fp8_e4m3fn.safetensors` (wardrobe variants only) |
+| `text_encoders/` | `qwen/qwen_2.5_vl_7b_fp8_scaled.safetensors` (wardrobe variants only) |
+| `vae/` | `Qwen/qwen_image_vae.safetensors` (wardrobe variants only; 16ch - never the 2.1 VAE) |
 | `checkpoints/` | `YUE2/yue2_3b_int8_convrot.safetensors` (song generation only) |
 
 Demucs downloads its own weights on first use.
@@ -142,8 +148,9 @@ mv.py status runs/neon-rain
 
 - Speed: Qwen-Image 2.1 ~50 s per image. MiniMax-H3 (4-step turbo) ~1.5 s per frame at 832x480, so a 5 s shot
   takes ~3 min. InfiniteTalk is about 2x slower per second of video. Demucs runs on CPU in ~15 s.
-- 832x480 is the default. 1024x576 also fits (~2x slower per frame). To use it, change `width`/`height` in
-  `mv_sing_mm.json` and `mv_perform.json` and the `W, H` constants in `mv.py` together. 1344x768 does not fit
+- 832x480 is the default. 1024x576 also fits (~2x slower per frame). To use it, change `width`/`height` in the
+  four MiniMax shot JSONs (`mv_sing_mm`, `mv_perform`, `mv_sing_mm3`, `mv_perform3`) and the `W, H` constants in
+  `mv.py` together. 1344x768 does not fit
   in 16 GB: ComfyUI offloads most of the model and the speed falls a lot.
 - Wan 2.2 S2V was tested and dropped (weak lip-sync at a usable step count). LTX-2 adds hard cuts inside one clip.
 - Memory mode: DynamicVRAM **off** (`--disable-dynamic-vram`). If you leave the image default (on), expect different

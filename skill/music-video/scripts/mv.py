@@ -13,7 +13,9 @@
 
 All renders go through ComfyUI workflows in COMFY_MCP_WORKFLOW_DIR: mv_character (singer + set plates),
 mv_vocals (Demucs), mv_sing_mm (MiniMax-H3 lip-sync), mv_keyframe2 + mv_sing_it (InfiniteTalk lip-sync),
-mv_perform (MiniMax-H3 scene shots). Everything is resumable: finished steps are skipped on restart.
+mv_perform (MiniMax-H3 scene shots). Shots whose prompt names <Picture 3> use the 3-reference variants
+mv_sing_mm3 / mv_perform3 (a second character reference, plan key "character2"). Everything is resumable:
+finished steps are skipped on restart.
 """
 import json
 import math
@@ -248,6 +250,9 @@ def load_plan(run):
     for name, p in sets.items():
         if not isinstance(p, str) or not p.strip():
             errors.append(f"set {name}: prompt must be a non-empty string")
+    c2 = plan.get("character2")
+    if c2 is not None and not (isinstance(c2, dict) and (c2.get("prompt") or c2.get("image"))):
+        errors.append("character2: needs a 'prompt' or an 'image'")
     for i, s in enumerate(plan["shots"]):
         s["id"] = f"{i:03d}_{s['type']}"
         s["start"] = round(t, 3)
@@ -267,6 +272,11 @@ def load_plan(run):
             errors.append(f"shot {i}: missing prompt")
         elif e != "infinitetalk" and ("<Picture 1>" not in p or "<Picture 2>" not in p):
             errors.append(f"shot {i}: MiniMax prompt must name the singer as <Picture 1> and the set as <Picture 2>")
+        if "<Picture 3>" in p:
+            if c2 is None:
+                errors.append(f"shot {i}: prompt names <Picture 3> but the plan has no 'character2'")
+            elif e == "infinitetalk":
+                errors.append(f"shot {i}: <Picture 3> is only supported on the minimax/perform engines")
         t += d
     span = end - float(plan.get("song_start") or 0)
     if abs(t - end) > 0.25:
@@ -279,6 +289,9 @@ def eta_seconds(plan, state):
     done = state.get("done", {})
     secs = 0
     if not plan["character"].get("image") and "character" not in done:
+        secs += ETA["image"]
+    c2 = plan.get("character2")
+    if c2 and not c2.get("image") and "character2" not in done:
         secs += ETA["image"]
     secs += ETA["image"] * sum(1 for n in plan.get("sets", {}) if f"set_{n}" not in done)
     if "vocals" not in done and any(s["type"] == "sing" for s in plan["shots"]):
@@ -307,6 +320,29 @@ def stage_character(run, plan, state):
     return name
 
 
+def stage_character2(run, plan, state):
+    """Optional second character reference (plan key 'character2'), used as <Picture 3> in shots."""
+    c2 = plan.get("character2")
+    if not c2:
+        return None
+    if "character2" in state["done"]:
+        return state["done"]["character2"]
+    img = c2.get("image")
+    local = run / "character2.png"
+    if img:
+        if Path(img).resolve() != local.resolve():
+            shutil.copy(img, local)
+    else:
+        log(run, "character2: generating reference image")
+        files = run_workflow(run, "mv_character", {"prompt": c2["prompt"], "width": 832,
+                                                    "height": 1216, "seed": random.randrange(2**31)})
+        download(files[0], local)
+    name = upload(local, f"mv/{run.name}/character2.png")
+    state["done"]["character2"] = name
+    jsave(run / "state.json", state)
+    return name
+
+
 def stage_sets(run, plan, state):
     """One empty-location plate per set (Qwen t2i). Shots use it as <Picture 2> / <image2>."""
     for name, prompt in plan["sets"].items():
@@ -325,11 +361,14 @@ def stage_sets(run, plan, state):
 
 def preview_sheet(run, plan, state):
     """Contact sheet: character + every set plate, labelled. Uploaded so the user can open it."""
-    imgs = [("character", run / "character.png")] + [(n, run / "sets" / f"{n}.png") for n in plan["sets"]]
+    imgs = [("character", run / "character.png")]
+    if plan.get("character2") and (run / "character2.png").exists():
+        imgs.append(("character2", run / "character2.png"))
+    imgs += [(n, run / "sets" / f"{n}.png") for n in plan["sets"]]
     args, chains = [], []
     for i, (label, path) in enumerate(imgs):
         args += ["-i", str(path)]
-        chains.append(f"[{i}:v]scale=-2:480,pad=832:520:(ow-iw)/2:0:black,"
+        chains.append(f"[{i}:v]scale=832:480:force_original_aspect_ratio=decrease,pad=832:520:(ow-iw)/2:0:black,"
                       f"drawtext=text='{label}':fontcolor=white:fontsize=28:x=10:y=488[v{i}]")
     n = len(imgs)
     cols = min(n, 2)
@@ -380,7 +419,7 @@ def shot_prompt(plan, s):
     return s["prompt"] + (". " + plan["style"] if plan.get("style") else "")
 
 
-def stage_shots(run, plan, state, ref, voc, voc_off):
+def stage_shots(run, plan, state, ref, ref2, voc, voc_off):
     """Render every shot. Lip-sync shots get the vocals span anchored; black clips are retried once."""
     for s in plan["shots"]:
         if s["id"] in state["done"]:
@@ -388,6 +427,7 @@ def stage_shots(run, plan, state, ref, voc, voc_off):
         e = engine(plan, s)
         d = float(s["dur"])
         set_img = state["done"][f"set_{s['set']}"]
+        use3 = bool(ref2) and "<Picture 3>" in s.get("prompt", "")
         local = run / "clips" / f"{s['id']}.mp4"
         local.parent.mkdir(exist_ok=True)
         if e == "infinitetalk":
@@ -409,12 +449,17 @@ def stage_shots(run, plan, state, ref, voc, voc_off):
                                          "start": s["start"] - voc_off, "duration": n / IT_FPS, "frames": n}
         elif e == "minimax":
             n = mm_frames(d)
-            wid, params = "mv_sing_mm", {"prompt": shot_prompt(plan, s), "ref_image": ref, "set_image": set_img,
-                                         "audio": voc, "start": s["start"] - voc_off, "duration": n / FPS, "frames": n}
+            wid = "mv_sing_mm3" if use3 else "mv_sing_mm"
+            params = {"prompt": shot_prompt(plan, s), "ref_image": ref, "set_image": set_img,
+                      "audio": voc, "start": s["start"] - voc_off, "duration": n / FPS, "frames": n}
+            if use3:
+                params["character2_image"] = ref2
         else:
             n = mm_frames(d)
-            wid, params = "mv_perform", {"prompt": shot_prompt(plan, s), "ref_image": ref, "set_image": set_img,
-                                         "frames": n}
+            wid = "mv_perform3" if use3 else "mv_perform"
+            params = {"prompt": shot_prompt(plan, s), "ref_image": ref, "set_image": set_img, "frames": n}
+            if use3:
+                params["character2_image"] = ref2
         for attempt in (1, 2):
             log(run, f"{e} {s['id']} ({d}s, {n} frames, attempt {attempt})")
             files = run_workflow(run, wid, dict(params, seed=random.randrange(2**31)))
@@ -479,6 +524,7 @@ def work(run, preview_only=False):
         state["stage"] = "character"
         jsave(run / "state.json", state)
         ref = stage_character(run, plan, state)
+        ref2 = stage_character2(run, plan, state)
         song_name = state["done"].get("song") or upload(plan["_song"], f"mv/{run.name}/song{plan['_song'].suffix}")
         state["done"]["song"] = song_name
         state["stage"] = "sets"
@@ -494,7 +540,7 @@ def work(run, preview_only=False):
         state["stage"], state["eta_s"] = "shots", round(eta_seconds(plan, state))
         jsave(run / "state.json", state)
         call("/free", {"unload_models": True, "free_memory": True})
-        stage_shots(run, plan, state, ref, voc, voc_off)
+        stage_shots(run, plan, state, ref, ref2, voc, voc_off)
         state["stage"] = "assemble"
         jsave(run / "state.json", state)
         assemble(run, plan, state)
