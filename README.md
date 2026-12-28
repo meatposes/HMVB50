@@ -157,6 +157,30 @@ mv.py status runs/neon-rain
   speeds and fit. Check the ComfyUI log for `Dynamic vram disabled with argument`.
 - Everything runs one job at a time on one GPU. Other ComfyUI jobs queue in front of the renders.
 
+### MiniMax H3 resolution and Turbo quality
+
+The bundled workflows and timings above use **832×480 and 4-step Turbo**. The following are contributor
+observations on a B50, not changes to those defaults.
+
+- **Render closer to H3's native canvas.** Both **704×1248 portrait** and **1248×704 landscape** ran on the B50 and
+  looked substantially better than earlier smaller renders. Both dimensions are multiples of 32 and sit below H3's
+  [roughly 1 MP target](https://docs.comfy.org/tutorials/video/minimax/minimax-h3) (768×1344 portrait or 1344×768
+  landscape). These were production comparisons, not a controlled test separating pixel count, framing, and distance
+  from the target canvas. Check wall time, offload and host RAM on a representative shot; a successful render does not
+  mean it fits entirely in VRAM or works at every clip length.
+- **8-step Turbo v1.1 was the practical choice.** It looked better than 4-step in an earlier lower-resolution test.
+  A 20-step base run did show cleaner stubble and skin there, but it also framed the face closer. At **704×1248**,
+  a 20-step run without Turbo showed no worthwhile improvement over 8-step on the material tested. To try it, use
+  `MiniMaxH3/minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors` at strength `1`, with **8** scheduler
+  steps, `res_multistep` and `simple`, in a copy of the graph. Change the adapter and step count together.
+- **Judge native output before upscaling.** The contributor preferred the overall look of the near-native 8-step renders
+  and stopped using SeedVR2 as a routine pass. Budget roughly **1.6× the 4-step render time** as a local estimate, not a
+  guaranteed ratio or a benchmark that includes upscaling. Keep SeedVR2 for targeted restoration or a larger required
+  delivery size.
+
+For a continuous shot that needs more than one render, see [H3 shot chaining](skill/music-video/references/h3-shot-chaining.md)
+for the optional Motion Context workflow and source-audio lock.
+
 ## License
 
 MIT, see `LICENSE`. This covers the code and docs in this repo only. The models have their own licenses.

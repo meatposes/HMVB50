@@ -350,6 +350,9 @@ whole clip to be ONE continuous performance.
   helper that prints 400 bodies, ffprobe-verifies duration/frames, and extracts audio. After every H3 render, check
   actual frame count/duration against the requested length: length=294 was observed to render as 586 frames / 24.42 s
   (2x) while length=141 was 1:1; stay in the proven <=243-frame (10 s) band until longer values are verified.
+- If one continuous shot needs to span multiple renders, see [H3 shot chaining](references/h3-shot-chaining.md).
+  This is a manual Motion Context workflow with optional source-audio lock, not an `mv.py` mode. For choosing a
+  canvas or Turbo preset even on a single render, see [MiniMax H3 resolution and Turbo quality](../../README.md#minimax-h3-resolution-and-turbo-quality).
 - MiniMax returns a fixed frame count per shot (124 frames for a 5.0 s slot = 5.17 s), so clips run a few frames
   longer than their slots. The concat+trim assembly accumulates that: the video cut at an act boundary lands off
   the audio splice point, and the drift grows toward the end of the file. After render, `ffprobe nb_frames` every
