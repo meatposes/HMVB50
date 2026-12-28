@@ -157,6 +157,10 @@ mv.py status runs/neon-rain
   speeds and fit. Check the ComfyUI log for `Dynamic vram disabled with argument`.
 - Everything runs one job at a time on one GPU. Other ComfyUI jobs queue in front of the renders.
 
+For an optional manual workflow, see [H3 shot chaining](skill/music-video/references/h3-shot-chaining.md):
+carry one continuous shot across renders, lock the vocals for singing, and try the tested native 704×1248
+portrait and 8-step turbo settings. The bundled 4-step workflows and the timings above are unchanged.
+
 ## License
 
 MIT, see `LICENSE`. This covers the code and docs in this repo only. The models have their own licenses.
