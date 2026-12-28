@@ -158,8 +158,8 @@ mv.py status runs/neon-rain
 - Everything runs one job at a time on one GPU. Other ComfyUI jobs queue in front of the renders.
 
 For an optional manual workflow, see [H3 shot chaining](skill/music-video/references/h3-shot-chaining.md):
-carry one continuous shot across renders, lock the vocals for singing, and try the tested native 704×1248
-portrait and 8-step turbo settings. The bundled 4-step workflows and the timings above are unchanged.
+carry one continuous shot across renders, lock the vocals for singing, and try native 704×1248 portrait
+or 1248×704 landscape with the 8-step turbo preset. The bundled 4-step workflows and timings above are unchanged.
 
 ## License
 
